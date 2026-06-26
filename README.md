@@ -53,4 +53,4 @@ npx playwright test
 
 ## ライセンス
 
-MIT
+[MIT](LICENSE)

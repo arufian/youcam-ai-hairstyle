@@ -1,0 +1,23 @@
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Node
+node_modules/
+
+# Playwright
+test-results/
+playwright-report/
+
+# User-supplied test photo (do not commit faces)
+sample.jpg
+sample.jpeg
+sample.png
+
+# OS
+.DS_Store

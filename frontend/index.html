@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI ヘアスタイルアドバイザー</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
+  background: #fafafa;
+  color: #333;
+  line-height: 1.7;
+}
+.container { max-width: 960px; margin: 0 auto; padding: 20px 20px; }
+h1 { font-size: 24px; text-align: center; margin-bottom: 4px; color: #1a6b66; }
+.subtitle { text-align: center; color: #888; margin-bottom: 20px; font-size: 13px; }
+
+.upload-zone {
+  border: 2px dashed #ccc;
+  border-radius: 12px;
+  padding: 30px 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: #fff;
+  margin-bottom: 16px;
+}
+.upload-zone:hover, .upload-zone.drag { border-color: #2ca8a0; background: #e8f8f6; }
+.upload-zone img { max-width: 300px; max-height: 300px; border-radius: 8px; display: none; margin: 0 auto; }
+.upload-zone .placeholder { color: #aaa; font-size: 14px; }
+.upload-zone .placeholder span { font-size: 40px; display: block; margin-bottom: 8px; }
+.btn {
+  display: inline-block; padding: 10px 24px; border: none; border-radius: 8px;
+  font-size: 14px; cursor: pointer; transition: all 0.2s;
+}
+.btn-primary { background: #2ca8a0; color: #fff; }
+.btn-primary:hover { background: #258f88; }
+.btn-primary:disabled { background: #ccc; cursor: not-allowed; }
+.btn-outline { background: #fff; color: #2ca8a0; border: 2px solid #2ca8a0; }
+.btn-outline:hover { background: #e8f8f6; }
+.btn-outline:disabled { border-color: #ccc; color: #ccc; cursor: not-allowed; }
+
+.loading { text-align: center; padding: 40px; display: none; }
+.loading .spinner { display: inline-block; width: 40px; height: 40px; border: 3px solid #eee; border-top-color: #2ca8a0; border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading p { margin-top: 12px; color: #888; font-size: 14px; }
+
+.section-title { font-size: 16px; font-weight: 700; margin: 20px 0 10px; padding-bottom: 6px; border-bottom: 2px solid #2ca8a0; }
+
+.face-info {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px; margin-bottom: 16px;
+}
+.info-card {
+  background: #fff; border-radius: 8px; padding: 10px 14px;
+  border: 1px solid #eee;
+}
+.info-card .label { font-size: 10px; color: #999; text-transform: uppercase; letter-spacing: .5px; }
+.info-card .value { font-size: 16px; font-weight: 700; color: #333; margin-top: 2px; }
+
+.face-desc {
+  background: #e8f8f6; border-left: 4px solid #2ca8a0;
+  padding: 10px 14px; border-radius: 0 8px 8px 0; margin-bottom: 16px; font-size: 13px;
+}
+
+.results { display: none; }
+
+.style-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px; margin-bottom: 16px;
+}
+.style-card {
+  background: #fff; border: 2px solid #eee; border-radius: 10px;
+  overflow: hidden; cursor: pointer; transition: all 0.2s; position: relative;
+}
+.style-card:hover { border-color: #2ca8a0; box-shadow: 0 2px 12px rgba(44,168,160,0.1); }
+.style-card.selected { border-color: #2ca8a0; box-shadow: 0 0 0 2px #2ca8a0; }
+.style-card img { width: 100%; height: 130px; object-fit: cover; display: block; background: #f5f5f5; }
+.style-card .style-name { padding: 8px 10px; font-size: 13px; font-weight: 600; }
+.style-card .style-score { padding: 0 10px 8px; font-size: 11px; color: #888; }
+.style-card.none-card { border-style: dashed; display: flex; align-items: center; justify-content: center; min-height: 170px; }
+.style-card.none-card .none-label { font-size: 14px; color: #888; font-weight: 600; }
+
+.color-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px; margin-bottom: 16px;
+}
+.color-chip {
+  display: flex; align-items: center; gap: 8px;
+  background: #fff; border: 2px solid #eee; border-radius: 8px;
+  padding: 8px 14px; cursor: pointer; transition: all 0.2s;
+}
+.color-chip:hover { border-color: #2ca8a0; }
+.color-chip.selected { border-color: #2ca8a0; box-shadow: 0 0 0 2px #2ca8a0; }
+.color-chip.none-chip { border-style: dashed; }
+.color-swatch { width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0; }
+.color-label { font-size: 12px; font-weight: 600; }
+
+.try-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.try-section { margin-bottom: 12px; }
+
+.compare-loading {
+  display: none; text-align: center; padding: 20px;
+}
+.compare-loading .spinner-sm { display: inline-block; width: 28px; height: 28px; border: 3px solid #eee; border-top-color: #2ca8a0; border-radius: 50%; animation: spin 0.8s linear infinite; }
+.compare-loading p { margin-top: 8px; color: #888; font-size: 13px; }
+
+.comparison { display: none; margin-bottom: 32px; }
+.comparison-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+}
+@media (max-width: 640px) { .comparison-grid { grid-template-columns: 1fr; } }
+.comp-card {
+  background: #fff; border: 1px solid #eee; border-radius: 12px;
+  overflow: hidden; text-align: center;
+}
+.comp-card .comp-label { padding: 10px; font-size: 13px; font-weight: 600; color: #666; background: #fafafa; }
+.comp-card img { width: 100%; display: block; }
+
+.error { background: #fff0f0; color: #c00; padding: 14px 18px; border-radius: 8px; border: 1px solid #fcc; margin: 16px 0; font-size: 13px; display: none; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>AI ヘアスタイルアドバイザー</h1>
+  <p class="subtitle">顔分析 × ルールベース推薦 — LLMに頼らず、YouCam APIだけで動く</p>
+
+  <div id="uploadZone" class="upload-zone">
+    <img id="uploadPreview" alt="Preview">
+    <div class="placeholder" id="uploadPlaceholder">
+      <span>&#x1F4F7;</span>
+      ここに顔写真をドロップ または クリックして選択
+    </div>
+    <input type="file" id="fileInput" accept="image/jpeg,image/png" style="display:none">
+  </div>
+
+  <div style="text-align:center; margin-bottom: 24px;">
+    <button id="analyzeBtn" class="btn btn-primary" disabled>分析を開始する</button>
+  </div>
+
+  <div id="loading" class="loading">
+    <div class="spinner"></div>
+    <p id="loadingText">顔を分析しています...</p>
+  </div>
+
+  <div id="error" class="error"></div>
+
+  <div id="results" class="results">
+    <h2 class="section-title">顔分析の結果</h2>
+    <div class="face-desc" id="faceDesc"></div>
+    <div class="face-info" id="faceInfo"></div>
+
+    <h2 class="section-title">おすすめのヘアスタイル</h2>
+    <div class="style-grid" id="styleGrid"></div>
+
+    <h2 class="section-title">おすすめのヘアカラー</h2>
+    <div class="color-grid" id="colorGrid"></div>
+
+    <h2 class="section-title">試着</h2>
+    <div class="try-section">
+      <div class="try-buttons">
+        <button id="tryStyleBtn" class="btn btn-outline" disabled>💇 スタイルのみ試着</button>
+        <button id="tryColorBtn" class="btn btn-outline" disabled>🎨 カラーのみ試着</button>
+        <button id="tryBothBtn" class="btn btn-primary" disabled>✨ 両方試着</button>
+      </div>
+    </div>
+
+    <div class="compare-loading" id="compareLoading">
+      <div class="spinner-sm"></div>
+      <p id="compareLoadingText">試着中...</p>
+    </div>
+
+    <div class="comparison" id="styleComparison">
+      <div class="comparison-grid" id="comparisonGrid">
+        <div class="comp-card">
+          <div class="comp-label">元の写真</div>
+          <img id="originalImg" src="" alt="Original">
+        </div>
+        <div class="comp-card" id="resultCard">
+          <div class="comp-label">試着結果</div>
+          <img id="resultImg" src="" alt="Result">
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const NONE_STYLE = "__none__";
+const NONE_COLOR = "__none__";
+
+const state = {
+  file: null,
+  selectedStyle: NONE_STYLE,
+  selectedColor: NONE_COLOR,
+};
+
+const uploadZone = document.getElementById("uploadZone");
+const fileInput = document.getElementById("fileInput");
+const uploadPreview = document.getElementById("uploadPreview");
+const uploadPlaceholder = document.getElementById("uploadPlaceholder");
+const analyzeBtn = document.getElementById("analyzeBtn");
+const loading = document.getElementById("loading");
+const loadingText = document.getElementById("loadingText");
+const errorDiv = document.getElementById("error");
+const results = document.getElementById("results");
+
+uploadZone.addEventListener("click", () => fileInput.click());
+uploadZone.addEventListener("dragover", (e) => { e.preventDefault(); uploadZone.classList.add("drag"); });
+uploadZone.addEventListener("dragleave", () => uploadZone.classList.remove("drag"));
+uploadZone.addEventListener("drop", (e) => {
+  e.preventDefault();
+  uploadZone.classList.remove("drag");
+  handleFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener("change", (e) => {
+  if (e.target.files[0]) handleFile(e.target.files[0]);
+});
+
+function handleFile(file) {
+  if (!file.type.match(/image\/(jpeg|png)/)) {
+    showError("JPGまたはPNG画像を選択してください");
+    return;
+  }
+  state.file = file;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    uploadPreview.src = e.target.result;
+    uploadPreview.style.display = "block";
+    uploadPlaceholder.style.display = "none";
+  };
+  reader.readAsDataURL(file);
+  analyzeBtn.disabled = false;
+}
+
+function showError(msg) {
+  const text = msg || "不明なエラーが発生しました";
+  errorDiv.textContent = text;
+  errorDiv.style.display = "block";
+  errorDiv.scrollIntoView({ behavior: "smooth" });
+  setTimeout(() => errorDiv.style.display = "none", 8000);
+}
+
+analyzeBtn.addEventListener("click", async () => {
+  if (!state.file) return;
+  loading.style.display = "block";
+  loadingText.textContent = "顔を分析しています...";
+  results.style.display = "none";
+  errorDiv.style.display = "none";
+
+  const form = new FormData();
+  form.append("file", state.file);
+
+  try {
+    const resp = await fetch("/api/analyze", { method: "POST", body: form });
+    const data = await resp.json().catch(() => ({ error: `サーバーエラー (HTTP ${resp.status})` }));
+    if (!resp.ok || data.error) throw new Error(data.error || `サーバーエラー (HTTP ${resp.status})`);
+    renderResults(data);
+  } catch (e) {
+    showError(e.message || String(e));
+  } finally {
+    loading.style.display = "none";
+  }
+});
+
+function renderResults(data) {
+  results.style.display = "block";
+  state.selectedStyle = NONE_STYLE;
+  state.selectedColor = NONE_COLOR;
+
+  const f = data.face;
+  document.getElementById("faceDesc").textContent = f.face_shape_desc;
+  if (f.face_quality && f.face_quality.faceangle && f.face_quality.faceangle !== "good") {
+    document.getElementById("faceDesc").textContent += " (角度: " + f.face_quality.faceangle + ")";
+  }
+
+  const infoHtml = [
+    ["顔型", f.face_shape],
+    ["推定年齢", f.age + "歳"],
+    ["性別", f.gender === "female" ? "女性" : f.gender === "male" ? "男性" : "不明"],
+    ["髪色", f.hair_color],
+    ["目の色", f.eye_color],
+    ["目の形", f.eye_shape],
+  ].map(([label, value]) =>
+    `<div class="info-card"><div class="label">${label}</div><div class="value">${value}</div></div>`
+  ).join("");
+  document.getElementById("faceInfo").innerHTML = infoHtml;
+
+  const styleGrid = document.getElementById("styleGrid");
+  styleGrid.innerHTML = `
+    <div class="style-card none-card selected" data-id="${NONE_STYLE}">
+      <div class="none-label">変更なし</div>
+    </div>
+  ` + data.recommended_styles.map((s) =>
+    `<div class="style-card" data-id="${s.id}" data-name="${s.title}">
+       ${s.thumb ? `<img src="${s.thumb}" alt="${s.title}">` : `<div style="height:160px;background:#f0f0f0;display:flex;align-items:center;justify-content:center;font-size:32px;">💇</div>`}
+       <div class="style-name">${s.title}</div>
+       ${s.category ? `<div class="style-score">${s.category}</div>` : ""}
+     </div>`
+  ).join("");
+
+  document.querySelectorAll("#styleGrid .style-card").forEach(card => {
+    card.addEventListener("click", () => {
+      document.querySelectorAll("#styleGrid .style-card").forEach(c => c.classList.remove("selected"));
+      card.classList.add("selected");
+      state.selectedStyle = card.dataset.id;
+      updateButtons();
+    });
+  });
+
+  const colorGrid = document.getElementById("colorGrid");
+  colorGrid.innerHTML = `
+    <div class="color-chip none-chip selected" data-preset="${NONE_COLOR}">
+      <div class="color-label">変更なし</div>
+    </div>
+  ` + data.recommended_colors.map(c =>
+    `<div class="color-chip" data-preset="${c.preset}" data-label="${c.label}">
+       <div class="color-label">${c.label}</div>
+     </div>`
+  ).join("");
+
+  document.querySelectorAll("#colorGrid .color-chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      document.querySelectorAll("#colorGrid .color-chip").forEach(c => c.classList.remove("selected"));
+      chip.classList.add("selected");
+      state.selectedColor = chip.dataset.preset;
+      updateButtons();
+    });
+  });
+
+  updateButtons();
+}
+
+function updateButtons() {
+  const styleSelected = state.selectedStyle && state.selectedStyle !== NONE_STYLE;
+  const colorSelected = state.selectedColor && state.selectedColor !== NONE_COLOR;
+  document.getElementById("tryStyleBtn").disabled = !styleSelected;
+  document.getElementById("tryColorBtn").disabled = !colorSelected;
+  document.getElementById("tryBothBtn").disabled = !(styleSelected || colorSelected);
+}
+
+function showLoadingCompare(text) {
+  document.getElementById("compareLoadingText").textContent = text;
+  document.getElementById("compareLoading").style.display = "block";
+  document.getElementById("styleComparison").style.display = "none";
+}
+function hideLoadingCompare() {
+  document.getElementById("compareLoading").style.display = "none";
+}
+
+function showComparison(resultUrl, label) {
+  document.getElementById("originalImg").src = uploadPreview.src;
+  document.getElementById("resultImg").src = resultUrl;
+  document.getElementById("resultCard").querySelector(".comp-label").textContent = label || "試着結果";
+  const grid = document.getElementById("comparisonGrid");
+  grid.style.gridTemplateColumns = "1fr 1fr";
+  document.getElementById("styleComparison").style.display = "block";
+  document.getElementById("styleComparison").scrollIntoView({ behavior: "smooth" });
+  hideLoadingCompare();
+}
+
+function showDoubleComparison(styleUrl, colorUrl) {
+  const grid = document.getElementById("comparisonGrid");
+  document.getElementById("originalImg").src = uploadPreview.src;
+  grid.innerHTML = `
+    <div class="comp-card"><div class="comp-label">元の写真</div><img src="${uploadPreview.src}" alt="Original"></div>
+    ${styleUrl ? `<div class="comp-card"><div class="comp-label">💇 ヘアスタイル</div><img src="${styleUrl}" alt="Style"></div>` : ""}
+    ${colorUrl ? `<div class="comp-card"><div class="comp-label">🎨 ヘアカラー</div><img src="${colorUrl}" alt="Color"></div>` : ""}
+  `;
+  const cols = (styleUrl ? 1 : 0) + (colorUrl ? 1 : 0) + 1;
+  grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+  document.getElementById("styleComparison").style.display = "block";
+  document.getElementById("styleComparison").scrollIntoView({ behavior: "smooth" });
+  hideLoadingCompare();
+}
+
+document.getElementById("tryStyleBtn").addEventListener("click", async () => {
+  if (!state.selectedStyle || state.selectedStyle === NONE_STYLE || !state.file) return;
+  showLoadingCompare("ヘアスタイルを試着中...");
+  const form = new FormData();
+  form.append("file", state.file);
+  form.append("template_id", state.selectedStyle);
+  try {
+    const resp = await fetch("/api/try-hairstyle", { method: "POST", body: form });
+    const data = await resp.json();
+    if (data.error) throw new Error(data.error);
+    showComparison(data.result_url, "ヘアスタイル試着");
+  } catch (e) { showError(e.message || String(e)); hideLoadingCompare(); }
+});
+
+document.getElementById("tryColorBtn").addEventListener("click", async () => {
+  if (!state.selectedColor || state.selectedColor === NONE_COLOR || !state.file) return;
+  showLoadingCompare("ヘアカラーを試着中...");
+  const form = new FormData();
+  form.append("file", state.file);
+  form.append("preset", state.selectedColor);
+  try {
+    const resp = await fetch("/api/try-haircolor", { method: "POST", body: form });
+    const data = await resp.json();
+    if (data.error) throw new Error(data.error);
+    showComparison(data.result_url, "ヘアカラー試着");
+  } catch (e) { showError(e.message || String(e)); hideLoadingCompare(); }
+});
+
+document.getElementById("tryBothBtn").addEventListener("click", async () => {
+  if (!state.file) return;
+  const needStyle = state.selectedStyle && state.selectedStyle !== NONE_STYLE;
+  const needColor = state.selectedColor && state.selectedColor !== NONE_COLOR;
+  if (!needStyle && !needColor) return;
+  if (needStyle && !needColor) {
+    document.getElementById("tryStyleBtn").click();
+    return;
+  }
+  if (!needStyle && needColor) {
+    document.getElementById("tryColorBtn").click();
+    return;
+  }
+
+  showLoadingCompare("スタイル+カラーを合成中...");
+
+  try {
+    const form1 = new FormData();
+    form1.append("file", state.file);
+    form1.append("template_id", state.selectedStyle);
+    const r1 = await fetch("/api/try-hairstyle", { method: "POST", body: form1 });
+    const d1 = await r1.json();
+    if (d1.error) throw new Error(d1.error);
+
+    const form2 = new FormData();
+    form2.append("image_url", d1.result_url);
+    form2.append("preset", state.selectedColor);
+    const r2 = await fetch("/api/try-haircolor", { method: "POST", body: form2 });
+    const d2 = await r2.json();
+    if (d2.error) throw new Error(d2.error);
+
+    showComparison(d2.result_url, "スタイル+カラー合成");
+  } catch (e) { showError(e.message || String(e)); hideLoadingCompare(); }
+});
+</script>
+</body>
+</html>
